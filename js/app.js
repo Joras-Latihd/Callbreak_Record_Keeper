@@ -185,8 +185,8 @@ function renderRoundCard(session, roundNumber) {
       <div class="round-title"><p class="eyebrow">${progressLabel}</p><h3>${roundNumber === 5 ? 'The additional round' : `Round ${roundNumber}`}</h3></div>
       <span class="round-status ${complete ? 'status-complete' : locked ? 'status-locked' : 'status-active'}">${status}</span>
     </header>
-    ${roundNumber === 5 ? '<p class="round-hint">The first four rounds make your subtotal. Your bid increases by 1 for every 10 points earned before this round.</p>' : ''}
-    ${!complete && !locked && adjustmentReached ? '<p class="threshold-hint">Each +1 shown beside a bid is earned for every 10 cumulative points reached.</p>' : ''}
+    ${roundNumber === 5 ? '<p class="round-hint">The first four rounds make your subtotal. Your bid increases by 1 for every 1.0 bonus point earned from extra tricks.</p>' : ''}
+    ${!complete && !locked && adjustmentReached ? '<p class="threshold-hint">Each +1 shown beside a bid is earned for every 1.0 bonus point from extra tricks.</p>' : ''}
     <div class="round-players">${playersMarkup}</div>
     ${activeRound ? `<footer class="round-card-footer"><span class="autosave-note">Saved automatically · Exact bid scores the bid · Extra tricks add 0.1 each · Missed bid is negative</span><button class="primary-button compact" type="button" data-action="complete" data-round="${roundNumber}">Complete round <span aria-hidden="true">→</span></button></footer>` : ''}
     ${complete ? `<p class="completed-note"><span>✓</span> Round recorded</p>` : ''}

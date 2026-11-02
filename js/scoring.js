@@ -14,13 +14,16 @@ function validateRoundScores(round, ids) {
 }
 
 function calculateBidAdjustment(session, roundNumber, playerId) {
-  let runningTotal = 0;
-  let highestTotal = 0;
+  let accumulatedBonus = 0;
   [1, 2, 3, 4, 5].filter(round => round < roundNumber).forEach(round => {
-    runningTotal += roundScore(session, round, playerId) || 0;
-    highestTotal = Math.max(highestTotal, runningTotal);
+    const result = roundResult(session, round, playerId);
+    if (!result) return;
+    const bonus = result.effectiveBid == null
+      ? result.points - Math.trunc(result.points)
+      : result.missed ? 0 : result.points - result.effectiveBid;
+    accumulatedBonus = r2(accumulatedBonus + Math.max(0, bonus));
   });
-  return Math.floor(Math.max(0, r2(highestTotal)) / 10);
+  return Math.floor(accumulatedBonus);
 }
 
 function calculateBidScore(bid, tricks, adjustment = 0) {
