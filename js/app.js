@@ -18,7 +18,11 @@ const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({
 const completedRounds = session => [1, 2, 3, 4, 5].filter(round => session.rounds[round].status === 'completed').length;
 const roundIsLocked = (session, round) => round > 1 && session.rounds[round - 1].status !== 'completed';
 const currentRound = session => [1, 2, 3, 4, 5].find(round => session.rounds[round].status !== 'completed') || 5;
-const formatScore = value => value == null ? '—' : r2(value);
+const formatScore = value => {
+  if (value == null) return '—';
+  const score = r2(value);
+  return Number.isInteger(score) ? score.toFixed(1) : score;
+};
 let focusedRound = active ? currentRound(active) : 1;
 
 function toast(message) {
@@ -64,7 +68,8 @@ function renderSetup() {
       </form>
       <p class="privacy-note"><span aria-hidden="true">◉</span> Your scorecard stays in this browser and saves as you play.</p>
     </section>
-    ${latest ? renderPreviousResult(latest) : ''}`;
+    ${latest ? renderPreviousResult(latest) : ''}
+    ${renderHallOfFame()}`;
 }
 
 function renderPreviousResult(session) {
@@ -73,6 +78,51 @@ function renderPreviousResult(session) {
   return `<section class="previous-result">
     <span class="trophy" aria-hidden="true">♛</span>
     <div><p class="eyebrow">LAST GAME · ${esc(session.date)}</p><strong>${winners.map(player => esc(player.name)).join(' & ')}</strong><span>Won with ${formatScore(winners[0].total)} points</span></div>
+  </section>`;
+}
+
+function renderHallOfFame() {
+  const records = new Map();
+  sessions.filter(session => session.status === 'Completed').forEach(session => {
+    const seenPlayers = new Set();
+    res(session).forEach(player => {
+      const name = player.name.trim().normalize('NFC');
+      const key = name.toLowerCase();
+      if (!key || seenPlayers.has(key)) return;
+      seenPlayers.add(key);
+      if (!records.has(key)) {
+        records.set(key, { name, games: 0, places: [0, 0, 0, 0] });
+      }
+      const record = records.get(key);
+      record.games += 1;
+      if (player.rank >= 1 && player.rank <= 4) record.places[player.rank - 1] += 1;
+    });
+  });
+
+  const leaderboard = [...records.values()].sort((a, b) =>
+    b.places[0] - a.places[0]
+    || b.places[1] - a.places[1]
+    || b.places[2] - a.places[2]
+    || b.places[3] - a.places[3]
+    || b.games - a.games
+    || a.name.localeCompare(b.name)
+  );
+  const cards = leaderboard.map((player, index) => `<article class="hall-card ${index === 0 ? 'hall-card-leader' : ''}">
+    <header class="hall-card-heading">
+      <span class="hall-rank">${String(index + 1).padStart(2, '0')}</span>
+      <span class="hall-player-name">${esc(player.name)}</span>
+      <span class="hall-games">${player.games} ${player.games === 1 ? 'game' : 'games'}</span>
+    </header>
+    <div class="hall-placements" aria-label="Finishing placements">
+      ${player.places.map((count, place) => `<span class="placement-count"><small>${place + 1}${['st', 'nd', 'rd', 'th'][place]}</small><strong>${count}</strong></span>`).join('')}
+    </div>
+  </article>`).join('');
+
+  return `<section class="hall-of-fame">
+    <div class="hall-heading"><div><p class="eyebrow">LOCAL RECORDS</p><h2>Hall of Fame</h2></div><span class="hall-storage-note">Saved on this device</span></div>
+    ${cards
+      ? `<div class="hall-cards">${cards}</div>`
+      : '<p class="hall-empty">Finish a game to start building your players’ records.</p>'}
   </section>`;
 }
 
@@ -167,23 +217,55 @@ function renderMobileRoundNav(session) {
 
 function renderScoreboard(session) {
   const ranked = res(session);
-  return `<div class="leaderboard">${ranked.map(player => {
-    const leader = player.rank === 1 && completedRounds(session) > 0;
-    const roundBreakdown = [1, 2, 3, 4, 5].map(round => {
+  const scoreLines = [
+    { label: 'Round 1', value: player => roundScore(session, 1, player.id) },
+    { label: 'Round 2', value: player => roundScore(session, 2, player.id) },
+    { label: 'Round 3', value: player => roundScore(session, 3, player.id) },
+    { label: 'Round 4', value: player => roundScore(session, 4, player.id) },
+    { label: '4-round subtotal', value: player => player.sub, className: 'table-subtotal' },
+    { label: 'Round 5', value: player => player.r5 },
+    { label: 'Final total', value: player => player.r5 == null ? null : player.total, className: 'table-final' }
+  ];
+  const scoreRows = scoreLines.map(line => `<tr class="${line.className || ''}">
+    <th scope="row">${line.label}</th>
+    ${ranked.map(player => {
+      const points = line.value(player);
+      return `<td class="${points != null && points < 0 ? 'negative' : ''}">${points == null ? '' : formatScore(points)}</td>`;
+    }).join('')}
+  </tr>`).join('');
+  const playerColumns = ranked.map(player =>
+    `<th scope="col" title="${esc(player.name)}"><span class="table-rank">${player.rank}</span><span class="table-player-name">${esc(player.name)}</span></th>`
+  ).join('');
+
+  const playerDetails = ranked.map(player => {
+    const roundRows = [1, 2, 3, 4, 5].map(round => {
       const result = roundResult(session, round, player.id);
-      return `<div class="breakdown-row">
-        <span>${round === 5 ? 'Additional' : `Round ${round}`}</span>
-        <span>${result?.bid == null ? 'Bid —' : `Bid ${result.bid}${result.adjustment ? ` (+${result.adjustment})` : ''}`}</span>
-        <span>${result?.tricks == null ? 'Tricks —' : `${result.tricks} tricks`}</span>
-        <strong class="${result?.missed ? 'negative' : ''}">${formatScore(result?.points)}</strong>
-      </div>`;
+      return `<tr>
+        <th scope="row">Round ${round}</th>
+        <td>${result?.bid == null ? '' : `${result.bid}${result.adjustment ? ` (+${result.adjustment})` : ''}`}</td>
+        <td>${result?.tricks ?? ''}</td>
+        <td class="${result?.missed ? 'negative' : ''}">${result?.points == null ? '' : formatScore(result.points)}</td>
+      </tr>`;
     }).join('');
-    return `<details class="leaderboard-player" ${leader ? 'open' : ''}>
-      <summary><span class="rank-player">${leader ? '<span class="leader-crown">♛</span>' : `<span class="rank-number">${player.rank < 10 ? `0${player.rank}` : player.rank}</span>`}<span>${esc(player.name)}</span></span>
-        <span class="leader-total">${formatScore(player.total)}<small>${session.status === 'Completed' ? 'FINAL' : 'POINTS'}</small></span></summary>
-      <div class="player-breakdown">${roundBreakdown}</div>
+    return `<details class="bid-trick-player">
+      <summary><span>${esc(player.name)}</span><small>Bid and tricks</small></summary>
+      <div class="detail-table-wrap"><table class="bid-trick-table">
+        <thead><tr><th scope="col">Round</th><th scope="col">Bid</th><th scope="col">Tricks</th><th scope="col">Points</th></tr></thead>
+        <tbody>${roundRows}</tbody>
+      </table></div>
     </details>`;
-  }).join('')}</div>`;
+  }).join('');
+
+  return `<div class="score-table-wrap">
+      <table class="score-table" aria-label="Player standings by round">
+        <thead><tr><th scope="col">Round</th>${playerColumns}</tr></thead>
+        <tbody>${scoreRows}</tbody>
+      </table>
+    </div>
+    <details class="bid-trick-details">
+      <summary>Bid and tricks by player</summary>
+      <div class="bid-trick-list">${playerDetails}</div>
+    </details>`;
 }
 
 function renderGame(session) {
@@ -204,9 +286,10 @@ function renderGame(session) {
     <section class="board-section">
       <details class="scoreboard-details" ${window.matchMedia('(min-width: 681px)').matches ? 'open' : ''}>
         <summary><span class="scoreboard-title"><span class="eyebrow">${isFinished ? 'FINAL STANDINGS' : 'LIVE STANDINGS'}</span><strong>${isFinished ? 'The final table' : 'Scoreboard'}</strong></span><span class="board-toggle">${isFinished ? 'View final scores' : 'View standings'}</span></summary>
-        <div class="board-content"><span class="board-note">Highest score wins</span><div id="scoreboard">${renderScoreboard(session)}</div></div>
+        <div class="board-content"><span class="board-note">Round scores, four-round subtotal, Round 5, and final total</span><div id="scoreboard">${renderScoreboard(session)}</div></div>
       </details>
-    </section>`;
+    </section>
+    ${isFinished ? renderHallOfFame() : ''}`;
 }
 
 function render() {
