@@ -64,7 +64,6 @@ function renderSetup() {
       </form>
       <p class="privacy-note"><span aria-hidden="true">◉</span> Your scorecard stays in this browser and saves as you play.</p>
     </section>
-    <p class="score-rules"><strong>Scoring</strong><span>Make your bid to score it · each extra trick adds 0.1 · miss your bid and it’s negative (circled)</span></p>
     ${latest ? renderPreviousResult(latest) : ''}`;
 }
 
@@ -201,7 +200,7 @@ function renderGame(session) {
       <div class="progress-top"><span><strong>${count}</strong> of 5 rounds complete</span><span>${count === 4 ? 'FINAL ROUND UNLOCKED' : `${100 - progress}% TO GO`}</span></div>
       <div class="progress-track"><span style="width:${progress}%"></span></div>
     </section>
-    ${!isFinished ? `<section class="round-section" id="round-section"><div class="section-heading"><div><p class="eyebrow">THE GAME</p><h2>Rounds, one by one</h2></div></div><p class="score-rules"><strong>Scoring</strong><span>Bid points for an exact match · +0.1 per extra trick · missed bid = negative bid (circled). Every 10 cumulative points permanently adds +1 to your next bid.</span></p>${renderMobileRoundNav(session)}<div class="round-list">${renderRounds(session)}</div></section>` : ''}
+    ${!isFinished ? `<section class="round-section" id="round-section"><div class="section-heading"><div><p class="eyebrow">THE GAME</p><h2>Rounds, one by one</h2></div></div>${renderMobileRoundNav(session)}<div class="round-list">${renderRounds(session)}</div></section>` : ''}
     <section class="board-section">
       <details class="scoreboard-details" ${window.matchMedia('(min-width: 681px)').matches ? 'open' : ''}>
         <summary><span class="scoreboard-title"><span class="eyebrow">${isFinished ? 'FINAL STANDINGS' : 'LIVE STANDINGS'}</span><strong>${isFinished ? 'The final table' : 'Scoreboard'}</strong></span><span class="board-toggle">${isFinished ? 'View final scores' : 'View standings'}</span></summary>
