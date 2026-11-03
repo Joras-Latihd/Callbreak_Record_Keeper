@@ -229,9 +229,9 @@ function renderScoreboard(session) {
   const scoreRows = scoreLines.map(line => `<tr class="${line.className || ''}">
     <th scope="row">${line.label}</th>
     ${ranked.map(player => {
-      const points = line.value(player);
-      return `<td class="${points != null && points < 0 ? 'negative' : ''}">${points == null ? '' : formatScore(points)}</td>`;
-    }).join('')}
+    const points = line.value(player);
+    return `<td class="${points != null && points < 0 ? 'negative' : ''}">${points == null ? '' : formatScore(points)}</td>`;
+  }).join('')}
   </tr>`).join('');
   const playerColumns = ranked.map(player =>
     `<th scope="col" title="${esc(player.name)}"><span class="table-rank">${player.rank}</span><span class="table-player-name">${esc(player.name)}</span></th>`
